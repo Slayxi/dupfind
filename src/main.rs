@@ -17,6 +17,14 @@ struct Args {
     /// Follow symbolic links
     #[arg(short = 'L', long)]
     follow_links: bool,
+
+    /// Ignore files smaller than this many bytes
+    #[arg(short = 'm', long, default_value_t = 1)]
+    min_size: u64,
+
+    /// Print results as JSON
+    #[arg(long)]
+    json: bool,
 }
 
 const PARTIAL: usize = 16 * 1024;
@@ -74,7 +82,7 @@ fn find_duplicates(args: &Args) -> Vec<(u64, Vec<PathBuf>)> {
             .filter(|e| e.file_type().is_file())
         {
             if let Ok(meta) = entry.metadata() {
-                if meta.len() > 0 {
+                if meta.len() >= args.min_size.max(1) {
                     by_size.entry(meta.len()).or_default().push(entry.into_path());
                 }
             }
@@ -117,6 +125,19 @@ fn human(bytes: u64) -> String {
 fn main() {
     let args = Args::parse();
     let groups = find_duplicates(&args);
+    if args.json {
+        let out: Vec<_> = groups
+            .iter()
+            .map(|(size, paths)| {
+                serde_json::json!({
+                    "size": size,
+                    "paths": paths.iter().map(|p| p.display().to_string()).collect::<Vec<_>>(),
+                })
+            })
+            .collect();
+        println!("{}", serde_json::to_string_pretty(&out).unwrap());
+        return;
+    }
     let mut wasted = 0u64;
     for (size, paths) in &groups {
         wasted += size * (paths.len() as u64 - 1);
