@@ -1,0 +1,16 @@
+[package]
+name = "dupfind"
+version = "0.1.0"
+edition = "2021"
+description = "Fast parallel duplicate file finder"
+license = "MIT"
+
+[dependencies]
+blake3 = "1"
+clap = { version = "4", features = ["derive"] }
+rayon = "1"
+walkdir = "2"
+
+[profile.release]
+lto = true
+codegen-units = 1
